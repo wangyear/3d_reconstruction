@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "space-lidar-relative-navigation"
+version = "0.1.0"
+description = "LiDAR-only 3D reconstruction and relative pose estimation for non-cooperative spacecraft."
+readme = "README.md"
+requires-python = ">=3.10,<3.11"
+authors = [{ name = "Space_Lidar_Relative_Navigation" }]
+dependencies = [
+  "open3d",
+  "numpy",
+  "scipy",
+  "pandas",
+  "matplotlib",
+  "pyyaml",
+  "tqdm",
+]
+
+[project.scripts]
+space-lidar-nav = "space_lidar_relative_navigation.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+

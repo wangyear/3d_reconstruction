@@ -1,0 +1,16 @@
+name: space_lidar_nav
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - numpy
+  - scipy
+  - pandas
+  - matplotlib
+  - pyyaml
+  - tqdm
+  - pip
+  - pip:
+      - open3d
+      - -e .
+

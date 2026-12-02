@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+env/
+.vscode/
+*.egg-info/
+docx_tmp/
+rendered_point_line_draft/
+*.docx
+data/
+outputs/
+

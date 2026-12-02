@@ -1,0 +1,92 @@
+input:
+  scan_dir: data/01star4/pointcloud
+  scan_glob: "*.pcd"
+  ground_truth_csv: data/01star4/ground_truth.csv
+  #ground_truth_csv: data/EPOS-LiO/ground_truth.csv
+
+output:
+  directory: outputs/01star4
+  poses_csv: poses_T_L_T.csv
+  map_pcd: target_map.pcd
+  trajectory_png: trajectory_xy.png
+  process_csv: mapping_process.csv
+  optimization_csv: optimization_trace.csv
+  optimized_keyframes_csv: optimized_keyframe_poses.csv
+  pose_errors_csv: pose_errors.csv
+  quality_png: registration_quality.png
+  map_quality_json: map_quality.json
+  process_html: mapping_process.html
+
+preprocess:
+  voxel_size: 0.08
+  remove_outliers: true
+  nb_neighbors: 20
+  std_ratio: 2.0
+  estimate_normals: true
+  normal_radius_factor: 3.0
+  max_nn: 30
+
+registration:
+  icp_method: point_to_plane
+  max_correspondence_distance: 0.35
+  max_iteration: 60
+  use_coarse_fpfh: true
+  prefer_motion_prior: true
+  fpfh_radius_factor: 5.0
+  ransac_distance_factor: 1.5
+  min_fitness: 0.18
+  max_rmse: 0.45
+  max_translation_step_m: 2.5
+  max_rotation_step_deg: 45.0
+
+mapping:
+  integrate_first_frame: true
+  keyframe_translation_m: 0.15
+  keyframe_rotation_deg: 4.0
+  map_voxel_size: 0.05
+  local_submap_keyframes: 8
+  local_submap_voxel_size: 0.08
+  min_fusion_fitness: 0.35
+  max_fusion_rmse: 0.16
+  max_fusion_translation_step_m: 0.80
+  max_fusion_rotation_step_deg: 20.0
+  enable_fusion_consistency_check: true
+  fusion_consistency_min_keyframes: 30
+  fusion_overlap_distance_m: 0.1
+  min_fusion_overlap_ratio: 0.55
+  filter_fusion_outliers: true
+  min_filtered_fusion_points: 200
+
+backend:
+  enable_pose_graph_optimization: true
+  loop_min_keyframe_separation: 10
+  loop_search_distance_m: 1.0
+  loop_max_edges: 40
+  loop_registration_distance_m: 0.25
+  loop_min_fitness: 0.25
+  loop_max_rmse: 0.20
+  preference_loop_closure: 0.1
+  max_iteration: 80
+
+runtime:
+  fail_on_bad_registration: false
+  save_intermediate_maps: false
+  max_frames: 
+  warn_after_consecutive_non_fused: 5
+  live_visualization: true
+  live_auto_fit_camera: false
+  live_max_map_points: 200000
+  live_map_voxel_size: 0.03
+  hold_live_visualization: true
+  open_process_html: false
+  save_process_html: false
+
+evaluation:
+  align_estimated_map_frame: true
+  reference_model_path: ./data/ref_models/target.glb
+  reference_model_sample_points: 100000
+  map_quality_sample_points: 30000
+  map_quality_distance_threshold_m: 0.10
+  map_quality_voxel_size: 0.05
+  map_quality_outlier_std_ratio: 2.5
+  map_quality_thickness_neighbors: 24
