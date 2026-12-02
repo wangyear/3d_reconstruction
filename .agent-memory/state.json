@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "task_id": "space_lidar_relative_navigation",
+  "goal": "Develop and validate a LiDAR-only spacecraft relative navigation system, retaining offline point-cloud replay while preparing a real-time sensor input path for mapping and localization.",
+  "constraints": [
+    "Target platform is Windows 11, Python 3.10, Conda environment space_lidar_nav; no ROS, CUDA, or Linux dependency in phase one.",
+    "Operational non-cooperative use must not require a CAD model; a CAD/reference model is optional for cooperative evaluation only.",
+    "Offline point-cloud-file replay must remain supported while real-time acquisition is added.",
+    "Runtime localization must work with a completed target_map.pcd and live/local scans; ground truth is evaluation-only."
+  ],
+  "decisions": [
+    {
+      "claim": "Refactor future input handling around a shared PointCloudSource / PointCloudFrame boundary so file replay and live LiDAR acquisition feed the same preprocessing, mapping, and localization pipeline.",
+      "sources": ["evt_20261202_001"]
+    },
+    {
+      "claim": "Map frame M is initialized by the first accepted scan and is not automatically the physical target frame T. Ground-truth evaluation estimates a fixed right-side transform T_M_T from paired poses when alignment is enabled.",
+      "sources": ["evt_20261202_002"]
+    },
+    {
+      "claim": "The project is versioned in the private GitHub repository wangyear/3d_reconstruction on main; data, outputs, Word files, and local temporary artifacts are excluded from the initial commit.",
+      "sources": ["evt_20261202_003"]
+    }
+  ],
+  "done": [
+    {
+      "claim": "Current code supports offline mapping, localization against a fixed map, registration quality outputs, optional ground-truth error evaluation, pose-graph backend infrastructure, reference-model alignment, and EPOS-Lid conversion.",
+      "evidence": ["README.md", "src/space_lidar_relative_navigation/cli.py", "src/space_lidar_relative_navigation/slam/pipeline.py", "src/space_lidar_relative_navigation/slam/localization.py"]
+    },
+    {
+      "claim": "Initial project commit d084df0 was pushed to origin/main. Python compilation and core mapping/localization module imports passed in the space_lidar_nav environment; pytest is not installed in that environment.",
+      "evidence": ["git: d084df0", "evt_20261202_003"]
+    }
+  ],
+  "open_questions": [
+    "Which LiDAR model and transport/API will supply live point clouds (vendor SDK, UDP packets, PCAP, serial, or another interface)?",
+    "Does the real sensor provide per-point timestamps and/or an IMU for synchronization and scan deskew?",
+    "What is the calibrated transform between the service spacecraft body frame and the LiDAR frame (T_B_L)?",
+    "What mapping/localization rate, latency, and Jetson Orin Nano resource budget are required?"
+  ],
+  "next_actions": [
+    "Confirm the concrete LiDAR interface, then implement a LiveLidarSource adapter without changing replay-mode behavior.",
+    "Add bounded acquisition queues, timestamps, dropped-frame reporting, reconnect handling, and checkpoint persistence for live mapping.",
+    "Add localization tracking/relocalization state handling and publish T_L_T or T_B_T with a confidence status.",
+    "Install pytest in space_lidar_nav and run the repository test suite before the next algorithmic release."
+  ],
+  "active_artifacts": [
+    "README.md",
+    "configs/default.yaml",
+    "src/space_lidar_relative_navigation/slam/pipeline.py",
+    "src/space_lidar_relative_navigation/slam/localization.py",
+    "src/space_lidar_relative_navigation/slam/evaluation.py",
+    "https://github.com/wangyear/3d_reconstruction",
+    "git: d084df0"
+  ],
+  "updated_at": "2026-12-02T09:56:00Z"
+}

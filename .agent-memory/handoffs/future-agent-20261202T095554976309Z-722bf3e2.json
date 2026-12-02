@@ -1,0 +1,178 @@
+{
+  "recipient": "future-agent",
+  "created_at": "2026-12-02T09:55:54.976003Z",
+  "task_id": "space_lidar_relative_navigation",
+  "based_on_version": 1,
+  "task_state": {
+    "version": 1,
+    "task_id": "space_lidar_relative_navigation",
+    "goal": "Develop and validate a LiDAR-only spacecraft relative navigation system, retaining offline point-cloud replay while preparing a real-time sensor input path for mapping and localization.",
+    "constraints": [
+      "Target platform is Windows 11, Python 3.10, Conda environment space_lidar_nav; no ROS, CUDA, or Linux dependency in phase one.",
+      "Operational non-cooperative use must not require a CAD model; a CAD/reference model is optional for cooperative evaluation only.",
+      "Offline point-cloud-file replay must remain supported while real-time acquisition is added.",
+      "Runtime localization must work with a completed target_map.pcd and live/local scans; ground truth is evaluation-only."
+    ],
+    "decisions": [
+      {
+        "claim": "Refactor future input handling around a shared PointCloudSource / PointCloudFrame boundary so file replay and live LiDAR acquisition feed the same preprocessing, mapping, and localization pipeline.",
+        "sources": [
+          "evt_20261202_001"
+        ]
+      },
+      {
+        "claim": "Map frame M is initialized by the first accepted scan and is not automatically the physical target frame T. Ground-truth evaluation estimates a fixed right-side transform T_M_T from paired poses when alignment is enabled.",
+        "sources": [
+          "evt_20261202_002"
+        ]
+      },
+      {
+        "claim": "The project is versioned in the private GitHub repository wangyear/3d_reconstruction on main; data, outputs, Word files, and local temporary artifacts are excluded from the initial commit.",
+        "sources": [
+          "evt_20261202_003"
+        ]
+      }
+    ],
+    "done": [
+      {
+        "claim": "Current code supports offline mapping, localization against a fixed map, registration quality outputs, optional ground-truth error evaluation, pose-graph backend infrastructure, reference-model alignment, and EPOS-Lid conversion.",
+        "evidence": [
+          "README.md",
+          "src/space_lidar_relative_navigation/cli.py",
+          "src/space_lidar_relative_navigation/slam/pipeline.py",
+          "src/space_lidar_relative_navigation/slam/localization.py"
+        ]
+      },
+      {
+        "claim": "Initial project commit d084df0 was pushed to origin/main. Python compilation and core mapping/localization module imports passed in the space_lidar_nav environment; pytest is not installed in that environment.",
+        "evidence": [
+          "git: d084df0",
+          "evt_20261202_003"
+        ]
+      }
+    ],
+    "open_questions": [
+      "Which LiDAR model and transport/API will supply live point clouds (vendor SDK, UDP packets, PCAP, serial, or another interface)?",
+      "Does the real sensor provide per-point timestamps and/or an IMU for synchronization and scan deskew?",
+      "What is the calibrated transform between the service spacecraft body frame and the LiDAR frame (T_B_L)?",
+      "What mapping/localization rate, latency, and Jetson Orin Nano resource budget are required?"
+    ],
+    "next_actions": [
+      "Confirm the concrete LiDAR interface, then implement a LiveLidarSource adapter without changing replay-mode behavior.",
+      "Add bounded acquisition queues, timestamps, dropped-frame reporting, reconnect handling, and checkpoint persistence for live mapping.",
+      "Add localization tracking/relocalization state handling and publish T_L_T or T_B_T with a confidence status.",
+      "Install pytest in space_lidar_nav and run the repository test suite before the next algorithmic release."
+    ],
+    "active_artifacts": [
+      "README.md",
+      "configs/default.yaml",
+      "src/space_lidar_relative_navigation/slam/pipeline.py",
+      "src/space_lidar_relative_navigation/slam/localization.py",
+      "src/space_lidar_relative_navigation/slam/evaluation.py",
+      "https://github.com/wangyear/3d_reconstruction",
+      "git: d084df0"
+    ],
+    "updated_at": "2026-12-02T09:56:00Z"
+  },
+  "recent_events": [
+    {
+      "id": "evt_20261202_001",
+      "at": "2026-12-02T09:45:00Z",
+      "kind": "user",
+      "actor": "user",
+      "task_id": "space_lidar_relative_navigation",
+      "content": "The project must retain offline point-cloud-file reconstruction/localization while being extended to use real-time LiDAR sensor point clouds for both mapping and localization.",
+      "artifacts": [
+        "README.md",
+        "src/space_lidar_relative_navigation/io/scan_source.py"
+      ],
+      "parent_id": null
+    },
+    {
+      "id": "evt_20261202_002",
+      "at": "2026-12-02T09:48:00Z",
+      "kind": "agent",
+      "actor": "codex",
+      "task_id": "space_lidar_relative_navigation",
+      "content": "Verified the evaluation design: ground truth is read only for metrics. The fixed alignment is calculated from per-frame inv(T_L_M) @ T_L_T corrections, then applied as T_L_M @ T_M_T. It is valid only when the frame difference is a constant rigid transform.",
+      "artifacts": [
+        "src/space_lidar_relative_navigation/slam/evaluation.py",
+        "src/space_lidar_relative_navigation/slam/pipeline.py",
+        "src/space_lidar_relative_navigation/slam/localization.py"
+      ],
+      "parent_id": "evt_20261202_001"
+    },
+    {
+      "id": "evt_20261202_003",
+      "at": "2026-12-02T09:53:00Z",
+      "kind": "tool",
+      "actor": "codex",
+      "task_id": "space_lidar_relative_navigation",
+      "content": "Created initial Git commit d084df0 and pushed it to https://github.com/wangyear/3d_reconstruction on branch main. Core Python compilation and imports passed in space_lidar_nav. pytest was unavailable in that Conda environment.",
+      "artifacts": [
+        "git: d084df0",
+        "https://github.com/wangyear/3d_reconstruction"
+      ],
+      "parent_id": "evt_20261202_002"
+    },
+    {
+      "id": "evt_20261202_004",
+      "at": "2026-12-02T09:54:00Z",
+      "kind": "user",
+      "actor": "user",
+      "task_id": "space_lidar_relative_navigation",
+      "content": "Requested use of agent-context-bridge to manage this long-running task.",
+      "artifacts": [
+        ".agent-memory/state.json"
+      ],
+      "parent_id": "evt_20261202_003"
+    }
+  ],
+  "relevant_memories": [
+    {
+      "id": "mem_20261202_001",
+      "scope": "project",
+      "kind": "decision",
+      "claim": "Offline scan-directory replay remains a first-class input mode. Future live LiDAR support must be added behind a common input boundary rather than replacing file replay.",
+      "sources": [
+        "evt_20261202_001"
+      ],
+      "confidence": "high",
+      "created_at": "2026-12-02T09:56:00Z",
+      "updated_at": "2026-12-02T09:56:00Z",
+      "supersedes": null
+    },
+    {
+      "id": "mem_20261202_002",
+      "scope": "project",
+      "kind": "fact",
+      "claim": "Ground-truth CSV is optional and evaluation-only. In real sensor operations it is normally absent; independent instrumentation or simulation may provide it for validation.",
+      "sources": [
+        "evt_20261202_002"
+      ],
+      "confidence": "high",
+      "created_at": "2026-12-02T09:56:00Z",
+      "updated_at": "2026-12-02T09:56:00Z",
+      "supersedes": null
+    },
+    {
+      "id": "mem_20261202_003",
+      "scope": "project",
+      "kind": "fact",
+      "claim": "The private project repository is https://github.com/wangyear/3d_reconstruction. Initial commit d084df0 is on main and excludes data, outputs, Word documents, and temporary artifacts.",
+      "sources": [
+        "evt_20261202_003"
+      ],
+      "confidence": "high",
+      "created_at": "2026-12-02T09:56:00Z",
+      "updated_at": "2026-12-02T09:56:00Z",
+      "supersedes": null
+    }
+  ],
+  "request": "Continue the Space LiDAR Relative Navigation project. First inspect the selected LiDAR model/interface, then implement a live PointCloudSource adapter while preserving file replay mode.",
+  "return_format": "worker-report-v1",
+  "context_budget": {
+    "token_budget": 1800,
+    "estimated_tokens": 1757
+  }
+}
