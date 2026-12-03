@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "task_id": "space_lidar_relative_navigation",
   "goal": "Develop and validate a LiDAR-only spacecraft relative navigation system, retaining offline point-cloud replay while preparing a real-time sensor input path for mapping and localization.",
   "constraints": [
@@ -25,6 +25,10 @@
     {
       "claim": "ROS 2 integration will be isolated in an optional live-source adapter. A ROS subscriber converts sensor_msgs/msg/PointCloud2 into the shared PointCloudFrame and hands it through a bounded latest-frame queue to the unchanged mapping/localization core.",
       "sources": ["evt_20261202_005"]
+    },
+    {
+      "claim": "For Livox, the live adapter must preserve a per-point acquisition-time offset. Generic PointCloud2 with only a message header timestamp cannot support reliable scan deskew. Standard FAST-LIO is a useful implementation reference but its static-world assumption must be adapted to a target moving relative to the LiDAR.",
+      "sources": ["evt_20261203_001"]
     }
   ],
   "done": [
@@ -45,6 +49,7 @@
   ],
   "next_actions": [
     "Inspect a recorded or live ROS 2 PointCloud2 topic and confirm fields, units, frame_id, timestamps, scan completeness, and publication rate.",
+    "For Livox, verify whether the ROS 2 topic is livox_ros_driver2/CustomMsg or PointCloud2 and whether per-point offset_time/timestamp is retained.",
     "Implement an optional ROS 2 LiveLidarSource adapter without changing replay-mode behavior.",
     "Add bounded acquisition queues, timestamps, dropped-frame reporting, reconnect handling, and checkpoint persistence for live mapping.",
     "Add localization tracking/relocalization state handling and publish T_L_T or T_B_T with a confidence status.",
@@ -59,5 +64,5 @@
     "https://github.com/wangyear/3d_reconstruction",
     "git: d084df0"
   ],
-  "updated_at": "2026-12-02T10:05:00Z"
+  "updated_at": "2026-12-03T01:10:00Z"
 }
