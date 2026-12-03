@@ -230,6 +230,25 @@ ros2 topic hz /actual/livox/imu
 
 确认点云话题类型为 `livox_ros_driver2/msg/CustomMsg`、IMU 话题类型为 `sensor_msgs/msg/Imu`。接收器使用长度为 `input.ros2.queue_size` 的最新帧队列；当处理速度跟不上 HAP 数据时会丢弃过期帧，并在运行总结中输出接收帧数、丢帧数和 IMU 样本数。
 
+## 本地桌面控制台
+
+项目提供 Tkinter 原生桌面界面，不使用网页 GUI。它适合在 Windows 工作站上进行参数调节、文件回放、启动 Livox 测试、查看实时日志，并控制现有 Open3D 原生三维窗口：
+
+```powershell
+python -m space_lidar_relative_navigation.cli desktop `
+  --config configs/default.yaml
+```
+
+也可以使用安装后的命令：
+
+```powershell
+space-lidar-nav-ui
+```
+
+界面可设置建图/定位模式、文件或 Livox ROS 2 输入、输入输出路径、HAP 话题名、关键 ICP 参数、关键帧阈值、队列长度和 Open3D 实时显示。点击 `Start` 后，算法会在独立子进程中运行，避免桌面窗口和 Open3D 争用窗口上下文；`Stop` 会发送中断信号并保存已完成帧的结果。
+
+桌面控制台不是机载运行界面。Nano 通常采用无 GUI 的 ROS 2 节点运行，负责订阅 HAP、执行建图或定位，并向其他机载节点发布位姿和状态；Windows GUI 用于台架调试、参数生成和离线分析。
+
 ## 可视化说明
 
 建图或定位时，如果 `runtime.live_visualization: true`，会弹出 Open3D 窗口。

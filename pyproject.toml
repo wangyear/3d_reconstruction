@@ -21,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 space-lidar-nav = "space_lidar_relative_navigation.cli:main"
+space-lidar-nav-ui = "space_lidar_relative_navigation.desktop:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

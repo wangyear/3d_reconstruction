@@ -104,6 +104,12 @@ def _cmd_align_reference(args: argparse.Namespace) -> None:
         print(f"  {key}: {value}")
 
 
+def _cmd_desktop(args: argparse.Namespace) -> None:
+    from space_lidar_relative_navigation.desktop import cli_main
+
+    cli_main(args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="space-lidar-nav",
@@ -166,6 +172,10 @@ def build_parser() -> argparse.ArgumentParser:
     align_reference.add_argument("--distance-threshold", type=float, default=None, help="Distance threshold for F-score metrics.")
     align_reference.add_argument("--visualize", action="store_true", help="Open an Open3D overlay window after alignment.")
     align_reference.set_defaults(func=_cmd_align_reference)
+
+    desktop = subparsers.add_parser("desktop", help="Open the native desktop control interface.")
+    desktop.add_argument("--config", default="configs/default.yaml", help="Initial YAML config path.")
+    desktop.set_defaults(func=_cmd_desktop)
 
     localize = subparsers.add_parser("localize", help="Estimate T_L_T for new local scans against a fixed target map.")
     localize.add_argument("--config", default="configs/default.yaml", help="YAML config path.")
