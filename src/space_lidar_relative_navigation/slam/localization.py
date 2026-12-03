@@ -11,9 +11,11 @@ from space_lidar_relative_navigation.config import AppConfig
 from space_lidar_relative_navigation.data_types import ProcessFrame, RegistrationReport
 from space_lidar_relative_navigation.io.open3d_io import import_open3d, read_point_cloud
 from space_lidar_relative_navigation.io.scan_source import (
-    FileScanSource,
     ScanSource,
+    close_scan_source,
+    create_scan_source,
     iter_scan_source,
+    scan_source_stats,
     scan_source_total,
 )
 from space_lidar_relative_navigation.slam.evaluation import evaluate_against_ground_truth, pose_errors_from_csv
@@ -45,7 +47,7 @@ def run_localization(
             )
         )
 
-    scan_source = scan_source or FileScanSource(config.input.scan_dir, config.input.scan_glob)
+    scan_source = scan_source or create_scan_source(config.input)
     scan_total = scan_source_total(scan_source, config.runtime.max_frames)
 
     reports: list[RegistrationReport] = []
@@ -122,6 +124,7 @@ def run_localization(
                     inlier_rmse=float(result.inlier_rmse),
                     accepted=accepted,
                     used_as_keyframe=False,
+                    timestamp_s=scan.timestamp_s,
                 )
             )
             process_frames.append(
@@ -148,10 +151,18 @@ def run_localization(
                     np.asarray(copy_transformed(processed_cloud, t_target_lidar).points),
                     np.asarray(target_map.points),
                 )
+    except KeyboardInterrupt:
+        print("[runtime] Live localization stopped by user; saving completed frames.")
     except Exception:
         if live_visualizer is not None:
             live_visualizer.close()
+        close_scan_source(scan_source)
         raise
+
+    source_stats = scan_source_stats(scan_source)
+    close_scan_source(scan_source)
+    if not reports:
+        raise RuntimeError("No LiDAR frames were received; no localization result was written.")
 
     pose_csv_path = output_dir / config.output.poses_csv
     save_pose_reports(pose_csv_path, reports)
@@ -173,6 +184,10 @@ def run_localization(
         "trajectory_png": trajectory_path,
         "quality_png": quality_path,
     }
+    if source_stats:
+        summary["source_received_frames"] = int(source_stats["received_frames"])
+        summary["source_dropped_frames"] = int(source_stats["dropped_frames"])
+        summary["source_received_imu_samples"] = int(source_stats["received_imu_samples"])
 
     gt_path = config.input.ground_truth_csv
     if gt_path and Path(gt_path).exists():

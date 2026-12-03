@@ -1,0 +1,23 @@
+# Livox HAP live ROS 2 input. Confirm actual topic names with `ros2 topic list -t`.
+input:
+  source: livox_ros2
+  ground_truth_csv:
+  ros2:
+    lidar_topic: /livox/lidar
+    imu_topic: /livox/imu
+    point_message_type: livox_custom
+    node_name: space_lidar_live_input
+    queue_size: 2
+    use_imu: true
+    timestamp_unit: ns
+    point_time_unit: ns
+    imu_buffer_seconds: 2.0
+
+output:
+  directory: outputs/hap_live
+
+runtime:
+  live_visualization: false
+  hold_live_visualization: false
+  open_process_html: false
+  save_process_html: false

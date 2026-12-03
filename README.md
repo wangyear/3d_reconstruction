@@ -28,7 +28,7 @@ p_L = T_L_T * p_T
 ## 当前能力
 
 - Windows 11 + Conda + Python 3.10 直接运行；
-- 不依赖 ROS、CUDA、Linux；
+- 离线文件回放不依赖 ROS、CUDA、Linux；Jetson 实时输入可选使用 ROS 2；
 - 支持 Open3D 可读取的点云格式，例如 `.pcd/.ply/.xyz/.xyzn/.xyzrgb`；
 - 支持 EPOS-Lid `.3d/.pose` 数据转换；
 - 建图模式：局部点云序列配准、关键帧融合、目标点云地图输出；
@@ -187,6 +187,48 @@ python -m space_lidar_relative_navigation.cli localize \
 - `--no-live` 用于关闭实时 Open3D 可视化，节省 Jetson 的 CPU/GPU 和窗口系统资源；
 - `--no-hold` 用于避免程序结束后还停在可视化窗口等待人工关闭；
 - 如果已经使用 `--no-live`，通常也可以继续保留 `--no-hold`，它不会影响定位结果。
+
+## Livox HAP ROS 2 实时输入
+
+实时模式保留文件回放模式，并通过 `input.source` 选择输入来源：
+
+- `file`：默认模式，读取 `scan_dir` 中的 PCD/PLY 等点云文件；
+- `livox_ros2`：订阅 Livox HAP 的 ROS 2 点云和 IMU 话题。
+
+HAP 建议使用 `livox_ros_driver2/msg/CustomMsg`，而非只含帧级时间戳的通用点云消息。该消息保留每点 `offset_time`；程序会连同帧时间和 IMU 样本一起保存到内存帧对象，为后续扫描去畸变做准备。当前版本尚未启用 IMU 去畸变，配准仍使用既有的点云 ICP 前端。
+
+实时配置示例位于 `configs/hap_ros2.yaml`。其中 `/livox/lidar` 和 `/livox/imu` 只是默认示例，获得实际话题后修改 YAML 或用命令行覆盖：
+
+```bash
+# 建图：Ctrl+C 后保存已完成帧的结果；--max-frames 可用于台架测试。
+python -m space_lidar_relative_navigation.cli map \
+  --config configs/hap_ros2.yaml \
+  --lidar-topic /actual/livox/lidar \
+  --imu-topic /actual/livox/imu \
+  --output outputs/hap_map \
+  --no-live \
+  --no-hold
+
+# 固定地图实时定位。
+python -m space_lidar_relative_navigation.cli localize \
+  --config configs/hap_ros2.yaml \
+  --map outputs/hap_map/target_map.pcd \
+  --lidar-topic /actual/livox/lidar \
+  --imu-topic /actual/livox/imu \
+  --output outputs/hap_localization \
+  --no-live \
+  --no-hold
+```
+
+实时运行前，在 Nano 上先执行：
+
+```bash
+ros2 topic list -t
+ros2 topic hz /actual/livox/lidar
+ros2 topic hz /actual/livox/imu
+```
+
+确认点云话题类型为 `livox_ros_driver2/msg/CustomMsg`、IMU 话题类型为 `sensor_msgs/msg/Imu`。接收器使用长度为 `input.ros2.queue_size` 的最新帧队列；当处理速度跟不上 HAP 数据时会丢弃过期帧，并在运行总结中输出接收帧数、丢帧数和 IMU 样本数。
 
 ## 可视化说明
 

@@ -16,9 +16,11 @@ from space_lidar_relative_navigation.io.open3d_io import (
     write_point_cloud,
 )
 from space_lidar_relative_navigation.io.scan_source import (
-    FileScanSource,
     ScanSource,
+    close_scan_source,
+    create_scan_source,
     iter_scan_source,
+    scan_source_stats,
     scan_source_total,
 )
 from space_lidar_relative_navigation.slam.evaluation import evaluate_against_ground_truth
@@ -167,7 +169,7 @@ def run_pipeline(
     output_dir = config.output.directory
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    scan_source = scan_source or FileScanSource(config.input.scan_dir, config.input.scan_glob)
+    scan_source = scan_source or create_scan_source(config.input)
     scan_total = scan_source_total(scan_source, config.runtime.max_frames)
     target_map = IncrementalTargetMap(config.mapping)
     reports: list[RegistrationReport] = []
@@ -215,6 +217,7 @@ def run_pipeline(
                     inlier_rmse=0.0,
                     accepted=True,
                     used_as_keyframe=True,
+                    timestamp_s=scan.timestamp_s,
                 )
                 reports.append(report)
                 process_frames.append(
@@ -393,6 +396,7 @@ def run_pipeline(
                     inlier_rmse=float(result.inlier_rmse),
                     accepted=accepted,
                     used_as_keyframe=used_as_keyframe,
+                    timestamp_s=scan.timestamp_s,
                 )
             )
 
@@ -442,10 +446,18 @@ def run_pipeline(
                     np.asarray(copy_transformed(processed_cloud, t_target_lidar).points),
                     np.asarray(target_map.cloud.points),
                 )
+    except KeyboardInterrupt:
+        print("[runtime] Live mapping stopped by user; saving completed frames.")
     except Exception:
         if live_visualizer is not None:
             live_visualizer.close()
+        close_scan_source(scan_source)
         raise
+
+    source_stats = scan_source_stats(scan_source)
+    close_scan_source(scan_source)
+    if not reports:
+        raise RuntimeError("No LiDAR frames were received; no map was written.")
 
     backend_event_count = 0
 
@@ -544,6 +556,10 @@ def run_pipeline(
         "fusion_filtered_points_removed": fusion_filtered_points_removed,
         "opened_process_html": int(opened_process_html),
     }
+    if source_stats:
+        summary["source_received_frames"] = int(source_stats["received_frames"])
+        summary["source_dropped_frames"] = int(source_stats["dropped_frames"])
+        summary["source_received_imu_samples"] = int(source_stats["received_imu_samples"])
     if config.runtime.save_process_html:
         summary["process_html"] = process_html_path
 

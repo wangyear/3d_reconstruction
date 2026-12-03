@@ -15,6 +15,7 @@ def reports_to_dataframe(reports: list[RegistrationReport]) -> pd.DataFrame:
         row = {
             "frame_id": report.frame_id,
             "scan_path": str(report.source_path),
+            "timestamp_s": report.timestamp_s,
             "accepted": report.accepted,
             "used_as_keyframe": report.used_as_keyframe,
             "fitness": report.fitness,

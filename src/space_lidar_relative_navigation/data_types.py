@@ -18,6 +18,18 @@ class PointCloudFrame:
     cloud: object
     source_id: str
     timestamp_s: float | None = None
+    point_time_offsets_s: np.ndarray | None = None
+    imu_samples: tuple["ImuSample", ...] = ()
+    imu_covered: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ImuSample:
+    """An IMU measurement expressed at one sensor timestamp."""
+
+    timestamp_s: float
+    angular_velocity_rps: np.ndarray
+    linear_acceleration_mps2: np.ndarray
 
 
 @dataclass(slots=True)
@@ -30,6 +42,7 @@ class RegistrationReport:
     inlier_rmse: float
     accepted: bool
     used_as_keyframe: bool
+    timestamp_s: float | None = None
 
 
 @dataclass(slots=True)

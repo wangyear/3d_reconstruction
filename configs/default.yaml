@@ -1,8 +1,19 @@
 input:
+  source: file
   scan_dir: data/01star4/pointcloud
   scan_glob: "*.pcd"
   ground_truth_csv: data/01star4/ground_truth.csv
   #ground_truth_csv: data/EPOS-LiO/ground_truth.csv
+  ros2:
+    lidar_topic: /livox/lidar
+    imu_topic: /livox/imu
+    point_message_type: livox_custom
+    node_name: space_lidar_live_input
+    queue_size: 2
+    use_imu: true
+    timestamp_unit: ns
+    point_time_unit: ns
+    imu_buffer_seconds: 2.0
 
 output:
   directory: outputs/01star4

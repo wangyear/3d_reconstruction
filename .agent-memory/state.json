@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "task_id": "space_lidar_relative_navigation",
   "goal": "Develop and validate a LiDAR-only spacecraft relative navigation system, retaining offline point-cloud replay while preparing a real-time sensor input path for mapping and localization.",
   "constraints": [
@@ -33,6 +33,10 @@
     {
       "claim": "The selected real sensor is Livox HAP. Use livox_ros_driver2 custom point-cloud output plus its sensor_msgs/msg/Imu output so that per-point timing and IMU measurements remain available for future deskew work.",
       "sources": ["evt_20261203_002"]
+    },
+    {
+      "claim": "The initial live integration supports livox_ros2 as an optional source with a bounded latest-frame queue, per-point time offsets, IMU buffering, timestamped pose reports, CLI topic overrides, and graceful Ctrl+C output saving. It intentionally does not apply IMU deskew yet.",
+      "sources": ["evt_20261203_003"]
     }
   ],
   "done": [
@@ -43,6 +47,10 @@
     {
       "claim": "Initial project commit d084df0 was pushed to origin/main. Python compilation and core mapping/localization module imports passed in the space_lidar_nav environment; pytest is not installed in that environment.",
       "evidence": ["git: d084df0", "evt_20261202_003"]
+    },
+    {
+      "claim": "Implemented an optional Livox HAP ROS 2 source while retaining FileScanSource as the default. Seven unit tests and a one-frame offline mapping smoke test passed after the change.",
+      "evidence": ["src/space_lidar_relative_navigation/io/scan_source.py", "configs/hap_ros2.yaml", "tests/test_scan_source.py", "evt_20261203_003"]
     }
   ],
   "open_questions": [
@@ -55,8 +63,9 @@
     "Inspect a recorded or live ROS 2 PointCloud2 topic and confirm fields, units, frame_id, timestamps, scan completeness, and publication rate.",
     "For Livox, verify whether the ROS 2 topic is livox_ros_driver2/CustomMsg or PointCloud2 and whether per-point offset_time/timestamp is retained.",
     "For HAP, launch and inspect the Livox custom-message and IMU topics, validate timestamp coverage and record a rosbag2 before adapter implementation.",
-    "Implement an optional ROS 2 LiveLidarSource adapter without changing replay-mode behavior.",
-    "Add bounded acquisition queues, timestamps, dropped-frame reporting, reconnect handling, and checkpoint persistence for live mapping.",
+    "Record a HAP rosbag2 stream, verify CustomMsg/Imu timing and queue statistics on Nano, and tune voxel/filter settings for the measured point rate.",
+    "Implement scan deskew using retained per-point time offsets and a spacecraft-relative motion model; do not copy terrestrial FAST-LIO gravity/static-world assumptions unchanged.",
+    "Add reconnect handling and checkpoint persistence for live mapping.",
     "Add localization tracking/relocalization state handling and publish T_L_T or T_B_T with a confidence status.",
     "Install pytest in space_lidar_nav and run the repository test suite before the next algorithmic release."
   ],
@@ -69,5 +78,5 @@
     "https://github.com/wangyear/3d_reconstruction",
     "git: d084df0"
   ],
-  "updated_at": "2026-12-03T01:20:00Z"
+  "updated_at": "2026-12-03T02:00:00Z"
 }

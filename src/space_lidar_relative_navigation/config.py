@@ -8,10 +8,27 @@ import yaml
 
 
 @dataclass(slots=True)
+class Ros2InputConfig:
+    """Optional live Livox ROS 2 input. ROS packages are imported only at runtime."""
+
+    lidar_topic: str = "/livox/lidar"
+    imu_topic: str = "/livox/imu"
+    point_message_type: str = "livox_custom"
+    node_name: str = "space_lidar_live_input"
+    queue_size: int = 2
+    use_imu: bool = True
+    timestamp_unit: str = "ns"
+    point_time_unit: str = "ns"
+    imu_buffer_seconds: float = 2.0
+
+
+@dataclass(slots=True)
 class InputConfig:
+    source: str = "file"
     scan_dir: Path = Path("data/demo/scans")
     scan_glob: str = "*.pcd"
     ground_truth_csv: Path | None = Path("data/demo/ground_truth.csv")
+    ros2: Ros2InputConfig = field(default_factory=Ros2InputConfig)
 
 
 @dataclass(slots=True)
@@ -148,6 +165,7 @@ def load_config(path: str | Path) -> AppConfig:
         raw = yaml.safe_load(handle) or {}
 
     input_raw = _section(raw, "input")
+    ros2_raw = _section(input_raw, "ros2")
     output_raw = _section(raw, "output")
     preprocess_raw = _section(raw, "preprocess")
     registration_raw = _section(raw, "registration")
@@ -163,9 +181,11 @@ def load_config(path: str | Path) -> AppConfig:
 
     return AppConfig(
         input=InputConfig(
+            source=str(input_raw.get("source", input_default.source)),
             scan_dir=Path(input_raw.get("scan_dir", input_default.scan_dir)),
             scan_glob=input_raw.get("scan_glob", input_default.scan_glob),
             ground_truth_csv=_as_path(input_raw.get("ground_truth_csv", str(input_default.ground_truth_csv))),
+            ros2=Ros2InputConfig(**{**asdict(Ros2InputConfig()), **ros2_raw}),
         ),
         output=OutputConfig(
             directory=Path(output_raw.get("directory", output_default.directory)),
