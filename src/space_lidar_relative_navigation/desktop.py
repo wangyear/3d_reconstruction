@@ -26,6 +26,19 @@ def build_cli_command(config_path: Path, mode: str, map_path: str = "") -> list[
     return command
 
 
+def build_child_environment(base_environment: dict[str, str] | None = None) -> dict[str, str]:
+    """Keep Conda runtime DLLs visible to a GUI-launched CLI child process."""
+    environment = (base_environment or os.environ).copy()
+    environment["PYTHONUNBUFFERED"] = "1"
+    if os.name == "nt":
+        prefix = Path(sys.executable).resolve().parent
+        conda_paths = (prefix / "Library" / "bin", prefix / "Scripts", prefix)
+        environment["PATH"] = os.pathsep.join(
+            [str(path) for path in conda_paths] + [environment.get("PATH", "")]
+        )
+    return environment
+
+
 class DesktopApp:
     def __init__(self, initial_config: str = "configs/default.yaml"):
         import tkinter as tk
@@ -218,8 +231,7 @@ class DesktopApp:
             snapshot = self._create_snapshot()
             command = build_cli_command(snapshot, self.mode.get(), self.map_path.get())
             creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
-            environment = os.environ.copy()
-            environment["PYTHONUNBUFFERED"] = "1"
+            environment = build_child_environment()
             self.process = subprocess.Popen(
                 command,
                 cwd=Path.cwd(),

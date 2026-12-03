@@ -185,7 +185,11 @@ def build_parser() -> argparse.ArgumentParser:
     localize.add_argument("--lidar-topic", default=None, help="ROS 2 Livox point-cloud topic override.")
     localize.add_argument("--imu-topic", default=None, help="ROS 2 IMU topic override.")
     localize.add_argument("--no-imu", action="store_true", help="Do not subscribe to the ROS 2 IMU topic.")
-    localize.add_argument("--output", default="outputs/localization", help="Localization output directory.")
+    localize.add_argument(
+        "--output",
+        default=None,
+        help="Override localization output directory (defaults to output.directory in the YAML config).",
+    )
     localize.add_argument("--max-frames", type=int, default=None, help="Limit scans for a quick run.")
     localize.add_argument("--no-live", action="store_true", help="Disable the Open3D live visualization window.")
     localize.add_argument("--no-hold", action="store_true", help="Do not keep the live visualization open after finishing.")

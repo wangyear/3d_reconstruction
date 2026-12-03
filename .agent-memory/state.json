@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "task_id": "space_lidar_relative_navigation",
   "goal": "Develop and validate a LiDAR-only spacecraft relative navigation system, retaining offline point-cloud replay while preparing a real-time sensor input path for mapping and localization.",
   "constraints": [
@@ -41,6 +41,10 @@
     {
       "claim": "The Windows local operator interface is a native Tkinter application that launches the existing CLI in a child process and retains Open3D as the native 3D viewer. The Jetson runtime should remain a separate headless ROS 2 node.",
       "sources": ["evt_20261203_004"]
+    },
+    {
+      "claim": "On Windows, the Tkinter GUI child process must prepend the active Conda environment's Library/bin, Scripts, and root directories to PATH so Open3D runtime DLLs can load. Localization CLI output defaults must remain None so the YAML output.directory selected in the GUI is not overwritten by outputs/localization.",
+      "sources": ["evt_20261203_005"]
     }
   ],
   "done": [
@@ -59,6 +63,10 @@
     {
       "claim": "Implemented a native desktop control interface with editable primary mapping/localization parameters, configuration snapshots, child-process start/stop, live logs, and Open3D viewer control. Ten unit tests passed after the change.",
       "evidence": ["src/space_lidar_relative_navigation/desktop.py", "tests/test_desktop.py", "README.md", "evt_20261203_004"]
+    },
+    {
+      "claim": "Fixed Windows GUI-launched child processes failing with 0xC06D007F (missing Conda DLL) and fixed localization output-directory propagation. A 30-frame GUI map replay and a 30-frame GUI localization replay completed with Open3D visualization and exit code 0; localization reported translation RMSE about 0.0297 m and rotation RMSE about 1.92 degrees on the replay truth.",
+      "evidence": ["src/space_lidar_relative_navigation/desktop.py", "src/space_lidar_relative_navigation/cli.py", "tests/test_desktop.py", "outputs/gui_open3d_map", "outputs/localization"]
     }
   ],
   "open_questions": [
@@ -87,5 +95,5 @@
     "https://github.com/wangyear/3d_reconstruction",
     "git: d084df0"
   ],
-  "updated_at": "2026-12-03T03:00:00Z"
+  "updated_at": "2026-12-03T06:15:00Z"
 }
