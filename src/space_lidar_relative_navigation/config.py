@@ -9,14 +9,17 @@ import yaml
 
 @dataclass(slots=True)
 class Ros2InputConfig:
-    """Optional live Livox ROS 2 input. ROS packages are imported only at runtime."""
+    """Optional live ROS 2 point-cloud input. ROS packages are imported only at runtime."""
 
     lidar_topic: str = "/livox/lidar"
     imu_topic: str = "/livox/imu"
     point_message_type: str = "livox_custom"
+    point_timestamp_field: str = "timestamp"
+    point_time_reference: str = "offset"
     node_name: str = "space_lidar_live_input"
     queue_size: int = 2
     use_imu: bool = True
+    ros_domain_id: int | None = None
     timestamp_unit: str = "ns"
     point_time_unit: str = "ns"
     imu_buffer_seconds: float = 2.0

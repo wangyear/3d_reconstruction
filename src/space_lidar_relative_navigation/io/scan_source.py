@@ -58,6 +58,8 @@ class LivoxRos2ScanSource:
     """
 
     _TIME_SCALES = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "ns": 1e-9}
+    _MESSAGE_TYPE = "livox_custom"
+    _SOURCE_NAME = "Livox CustomMsg"
 
     def __init__(self, config: "Ros2InputConfig"):
         self.config = config
@@ -84,11 +86,15 @@ class LivoxRos2ScanSource:
             raise ValueError(f"Unsupported ROS 2 timestamp unit: {config.timestamp_unit}")
         if config.point_time_unit not in self._TIME_SCALES:
             raise ValueError(f"Unsupported ROS 2 point time unit: {config.point_time_unit}")
-        if config.point_message_type != "livox_custom":
+        if config.point_message_type != self._MESSAGE_TYPE:
             raise ValueError(
-                "Only input.ros2.point_message_type=livox_custom is supported currently. "
-                "Use Livox CustomMsg so per-point offset_time is retained."
+                f"{self._SOURCE_NAME} input requires "
+                f"input.ros2.point_message_type={self._MESSAGE_TYPE}."
             )
+        if config.point_time_reference not in {"offset", "absolute"}:
+            raise ValueError("input.ros2.point_time_reference must be 'offset' or 'absolute'.")
+        if config.ros_domain_id is not None and config.ros_domain_id < 0:
+            raise ValueError("input.ros2.ros_domain_id must be non-negative when configured.")
 
     def __iter__(self) -> Iterator[PointCloudFrame]:
         self.start()
@@ -124,32 +130,49 @@ class LivoxRos2ScanSource:
                 "Install/source the ROS 2 workspace on Jetson before using input.source=livox_ros2."
             ) from exc
 
+        self._start_ros_input(
+            rclpy,
+            SingleThreadedExecutor,
+            qos_profile_sensor_data,
+            Imu,
+            CustomMsg,
+            self._on_lidar,
+            "livox-ros2-input",
+            "Livox CustomMsg",
+        )
+
+    def _start_ros_input(
+        self,
+        rclpy,
+        executor_type,
+        qos_profile,
+        imu_type,
+        point_message_type,
+        point_callback,
+        thread_name: str,
+        source_label: str,
+    ) -> None:
         self._rclpy = rclpy
         self._owns_rclpy_context = not rclpy.ok()
         if self._owns_rclpy_context:
-            rclpy.init()
+            init_kwargs = {}
+            if self.config.ros_domain_id is not None:
+                init_kwargs["domain_id"] = self.config.ros_domain_id
+            rclpy.init(**init_kwargs)
         self._node = rclpy.create_node(self.config.node_name)
-        self._node.create_subscription(
-            CustomMsg,
-            self.config.lidar_topic,
-            self._on_lidar,
-            qos_profile_sensor_data,
-        )
+        self._node.create_subscription(point_message_type, self.config.lidar_topic, point_callback, qos_profile)
         if self.config.use_imu and self.config.imu_topic:
-            self._node.create_subscription(
-                Imu,
-                self.config.imu_topic,
-                self._on_imu,
-                qos_profile_sensor_data,
-            )
-        self._executor = SingleThreadedExecutor()
+            self._node.create_subscription(imu_type, self.config.imu_topic, self._on_imu, qos_profile)
+        self._executor = executor_type()
         self._executor.add_node(self._node)
-        self._spin_thread = Thread(target=self._spin, name="livox-ros2-input", daemon=True)
+        self._spin_thread = Thread(target=self._spin, name=thread_name, daemon=True)
         self._spin_thread.start()
         self._started = True
         print(
-            "[ros2] Livox input started: "
-            f"lidar={self.config.lidar_topic}, imu={self.config.imu_topic if self.config.use_imu else 'disabled'}"
+            f"[ros2] {source_label} input started: "
+            f"lidar={self.config.lidar_topic}, "
+            f"imu={self.config.imu_topic if self.config.use_imu else 'disabled'}, "
+            f"domain={self.config.ros_domain_id if self.config.ros_domain_id is not None else 'environment'}"
         )
 
     def close(self) -> None:
@@ -204,6 +227,9 @@ class LivoxRos2ScanSource:
         points = points[valid]
         offsets = offsets[valid]
         timestamp_s = float(message.timebase) * self._TIME_SCALES[self.config.timestamp_unit]
+        self._enqueue_frame(points, offsets, timestamp_s)
+
+    def _enqueue_frame(self, points: np.ndarray, offsets: np.ndarray, timestamp_s: float) -> None:
         scan_end_s = timestamp_s + float(offsets.max(initial=0.0))
         with self._condition:
             frame_id = self._next_frame_id
@@ -283,13 +309,117 @@ class LivoxRos2ScanSource:
             return frame, tuple(samples), imu_covered
 
 
+class PointCloud2Ros2ScanSource(LivoxRos2ScanSource):
+    """Live standard ROS 2 PointCloud2 source retaining a per-point time field."""
+
+    _MESSAGE_TYPE = "pointcloud2"
+    _SOURCE_NAME = "ROS 2 PointCloud2"
+    _POINT_FIELD_DTYPES = {
+        1: "i1",  # INT8
+        2: "u1",  # UINT8
+        3: "i2",  # INT16
+        4: "u2",  # UINT16
+        5: "i4",  # INT32
+        6: "u4",  # UINT32
+        7: "f4",  # FLOAT32
+        8: "f8",  # FLOAT64
+    }
+
+    def start(self) -> None:
+        if self._started:
+            return
+        try:
+            import rclpy
+            from rclpy.executors import SingleThreadedExecutor
+            from rclpy.qos import qos_profile_sensor_data
+            from sensor_msgs.msg import Imu, PointCloud2
+        except ImportError as exc:
+            raise RuntimeError(
+                "PointCloud2 ROS 2 input requires rclpy and sensor_msgs. "
+                "Source /opt/ros/<distro>/setup.bash before using input.source=pointcloud2_ros2."
+            ) from exc
+
+        self._start_ros_input(
+            rclpy,
+            SingleThreadedExecutor,
+            qos_profile_sensor_data,
+            Imu,
+            PointCloud2,
+            self._on_lidar,
+            "pointcloud2-ros2-input",
+            "PointCloud2",
+        )
+
+    def _on_lidar(self, message) -> None:
+        try:
+            points, point_times_s = self._decode_points(message)
+        except ValueError as exc:
+            with self._condition:
+                self._error = RuntimeError(f"Invalid PointCloud2 message on {self.config.lidar_topic}: {exc}")
+                self._condition.notify_all()
+            return
+
+        valid = np.isfinite(points).all(axis=1) & np.isfinite(point_times_s)
+        if not np.any(valid):
+            return
+        points = points[valid]
+        point_times_s = point_times_s[valid]
+        if self.config.point_time_reference == "absolute":
+            timestamp_s = float(point_times_s.min())
+            offsets = point_times_s - timestamp_s
+        else:
+            timestamp_s = float(message.header.stamp.sec) + float(message.header.stamp.nanosec) * 1e-9
+            offsets = point_times_s
+        self._enqueue_frame(points, offsets, timestamp_s)
+
+    def _decode_points(self, message) -> tuple[np.ndarray, np.ndarray]:
+        point_count = int(message.width) * int(message.height)
+        if point_count < 1:
+            raise ValueError("message has no points")
+        if int(message.point_step) < 1:
+            raise ValueError("message point_step must be positive")
+        required = {"x", "y", "z", self.config.point_timestamp_field}
+        fields = {field.name: field for field in message.fields}
+        missing = sorted(required.difference(fields))
+        if missing:
+            raise ValueError(f"missing required fields: {', '.join(missing)}")
+
+        byte_order = ">" if bool(message.is_bigendian) else "<"
+        names = []
+        formats = []
+        offsets = []
+        for name, field in fields.items():
+            if field.datatype not in self._POINT_FIELD_DTYPES:
+                continue
+            names.append(name)
+            formats.append(byte_order + self._POINT_FIELD_DTYPES[field.datatype])
+            offsets.append(int(field.offset))
+        if not names:
+            raise ValueError("message contains no supported PointField datatypes")
+        dtype = np.dtype(
+            {"names": names, "formats": formats, "offsets": offsets, "itemsize": int(message.point_step)}
+        )
+        required_bytes = point_count * int(message.point_step)
+        if len(message.data) < required_bytes:
+            raise ValueError(f"data is {len(message.data)} bytes; expected at least {required_bytes}")
+        cloud = np.frombuffer(message.data, dtype=dtype, count=point_count)
+        points = np.column_stack((cloud["x"], cloud["y"], cloud["z"])).astype(np.float64, copy=False)
+        # PointCloud2.data is an immutable ROS byte buffer, so retain a writable copy
+        # before applying the configured time-unit conversion.
+        point_times_s = np.asarray(cloud[self.config.point_timestamp_field], dtype=np.float64).copy()
+        point_times_s *= self._TIME_SCALES[self.config.point_time_unit]
+        return points, point_times_s
+
+
 def create_scan_source(input_config: "InputConfig") -> ScanSource:
     source_name = input_config.source.strip().lower()
     if source_name == "file":
         return FileScanSource(input_config.scan_dir, input_config.scan_glob)
     if source_name == "livox_ros2":
         return LivoxRos2ScanSource(input_config.ros2)
-    raise ValueError("input.source must be either 'file' or 'livox_ros2'.")
+    if source_name == "pointcloud2_ros2":
+        return PointCloud2Ros2ScanSource(input_config.ros2)
+    raise ValueError("input.source must be 'file', 'livox_ros2', or 'pointcloud2_ros2'.")
 
 
 def close_scan_source(source: ScanSource) -> None:

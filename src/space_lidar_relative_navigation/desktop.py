@@ -63,6 +63,7 @@ class DesktopApp:
         self.output_dir = tk.StringVar()
         self.lidar_topic = tk.StringVar(value="/livox/lidar")
         self.imu_topic = tk.StringVar(value="/livox/imu")
+        self.ros_domain_id = tk.StringVar()
         self.max_frames = tk.StringVar()
         self.voxel_size = tk.StringVar(value="0.08")
         self.max_correspondence = tk.StringVar(value="0.35")
@@ -105,7 +106,13 @@ class DesktopApp:
             row=0, column=6, padx=2
         )
         ttk.Label(toolbar, text="Input").grid(row=0, column=7, padx=(14, 4))
-        ttk.Combobox(toolbar, textvariable=self.source, values=("file", "livox_ros2"), state="readonly", width=13).grid(
+        ttk.Combobox(
+            toolbar,
+            textvariable=self.source,
+            values=("file", "livox_ros2", "pointcloud2_ros2"),
+            state="readonly",
+            width=17,
+        ).grid(
             row=0, column=8, padx=2
         )
 
@@ -142,6 +149,7 @@ class DesktopApp:
         row = self._path_row(parent, row, "Output directory", self.output_dir, directory=True)
         row = self._entry_row(parent, row, "LiDAR topic", self.lidar_topic)
         row = self._entry_row(parent, row, "IMU topic", self.imu_topic)
+        row = self._entry_row(parent, row, "ROS domain ID", self.ros_domain_id)
         row = self._entry_row(parent, row, "Max frames", self.max_frames)
         ttk.Checkbutton(parent, text="Use HAP IMU buffer", variable=self.use_imu).grid(
             row=row, column=0, columnspan=3, sticky="w", pady=(4, 2)
@@ -280,11 +288,16 @@ class DesktopApp:
             }
         )
         ros2_data = dict(input_data.get("ros2") or {})
+        is_pointcloud2 = self.source.get() == "pointcloud2_ros2"
         ros2_data.update(
             {
                 "lidar_topic": self.lidar_topic.get(),
                 "imu_topic": self.imu_topic.get(),
-                "point_message_type": "livox_custom",
+                "point_message_type": "pointcloud2" if is_pointcloud2 else "livox_custom",
+                "point_timestamp_field": "timestamp" if is_pointcloud2 else ros2_data.get("point_timestamp_field", "timestamp"),
+                "point_time_reference": "absolute" if is_pointcloud2 else "offset",
+                "point_time_unit": "s" if is_pointcloud2 else ros2_data.get("point_time_unit", "ns"),
+                "ros_domain_id": self._optional_int(self.ros_domain_id.get(), "ROS domain ID"),
                 "queue_size": self._as_int(self.queue_size.get(), "Live queue size"),
                 "use_imu": bool(self.use_imu.get()),
             }
@@ -344,6 +357,7 @@ class DesktopApp:
         self.output_dir.set(str(output.get("directory", "outputs/demo")))
         self.lidar_topic.set(str(ros2_data.get("lidar_topic", "/livox/lidar")))
         self.imu_topic.set(str(ros2_data.get("imu_topic", "/livox/imu")))
+        self.ros_domain_id.set("" if ros2_data.get("ros_domain_id") is None else str(ros2_data["ros_domain_id"]))
         self.queue_size.set(str(ros2_data.get("queue_size", 2)))
         self.use_imu.set(bool(ros2_data.get("use_imu", True)))
         self.max_frames.set("" if runtime.get("max_frames") is None else str(runtime.get("max_frames")))

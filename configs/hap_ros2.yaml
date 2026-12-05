@@ -1,16 +1,17 @@
-# Livox HAP live ROS 2 input. Confirm actual topic names with `ros2 topic list -t`.
+# HAP driver on the Nano publishes sensor_msgs/msg/PointCloud2 in ROS domain 14.
 input:
-  source: livox_ros2
+  source: pointcloud2_ros2
   ground_truth_csv:
   ros2:
-    lidar_topic: /livox/lidar
-    imu_topic: /livox/imu
-    point_message_type: livox_custom
-    node_name: space_lidar_live_input
-    queue_size: 2
-    use_imu: true
-    timestamp_unit: ns
-    point_time_unit: ns
+    lidar_topic: /sensors/lidar/points_raw
+    point_message_type: pointcloud2
+    point_timestamp_field: timestamp
+    point_time_reference: absolute
+    point_time_unit: s
+    ros_domain_id: 14
+    node_name: space_lidar_hap_pointcloud2_input
+    queue_size: 1
+    use_imu: false
     imu_buffer_seconds: 2.0
 
 output:

@@ -193,18 +193,23 @@ python -m space_lidar_relative_navigation.cli localize \
 实时模式保留文件回放模式，并通过 `input.source` 选择输入来源：
 
 - `file`：默认模式，读取 `scan_dir` 中的 PCD/PLY 等点云文件；
-- `livox_ros2`：订阅 Livox HAP 的 ROS 2 点云和 IMU 话题。
+- `livox_ros2`：订阅 `livox_ros_driver2/msg/CustomMsg`；适用于官方 Livox ROS 驱动；
+- `pointcloud2_ros2`：订阅标准 `sensor_msgs/msg/PointCloud2`，适用于 Nano 当前的 HAP 驱动。
 
-HAP 建议使用 `livox_ros_driver2/msg/CustomMsg`，而非只含帧级时间戳的通用点云消息。该消息保留每点 `offset_time`；程序会连同帧时间和 IMU 样本一起保存到内存帧对象，为后续扫描去畸变做准备。当前版本尚未启用 IMU 去畸变，配准仍使用既有的点云 ICP 前端。
+当前 Nano 的 `lidar_node` 在 `ROS_DOMAIN_ID=14` 发布 `/sensors/lidar/points_raw`，类型为 `sensor_msgs/msg/PointCloud2`，字段为 `x/y/z/intensity/tag/timestamp`。本项目的 `pointcloud2_ros2` 输入保留该逐点 `timestamp` 字段；它不是已经去畸变的点云。当前版本仍未启用 IMU 去畸变，配准仍使用既有的点云 ICP 前端。
 
-实时配置示例位于 `configs/hap_ros2.yaml`。其中 `/livox/lidar` 和 `/livox/imu` 只是默认示例，获得实际话题后修改 YAML 或用命令行覆盖：
+实际配置示例位于 `configs/hap_ros2.yaml`。实时运行前应让项目进程加载 ROS 2 环境，并使用正确的域号：
 
 ```bash
+source /opt/ros/humble/setup.bash
+export ROS_DOMAIN_ID=14
+
 # 建图：Ctrl+C 后保存已完成帧的结果；--max-frames 可用于台架测试。
 python -m space_lidar_relative_navigation.cli map \
   --config configs/hap_ros2.yaml \
-  --lidar-topic /actual/livox/lidar \
-  --imu-topic /actual/livox/imu \
+  --source pointcloud2_ros2 \
+  --lidar-topic /sensors/lidar/points_raw \
+  --ros-domain-id 14 \
   --output outputs/hap_map \
   --no-live \
   --no-hold
@@ -213,8 +218,9 @@ python -m space_lidar_relative_navigation.cli map \
 python -m space_lidar_relative_navigation.cli localize \
   --config configs/hap_ros2.yaml \
   --map outputs/hap_map/target_map.pcd \
-  --lidar-topic /actual/livox/lidar \
-  --imu-topic /actual/livox/imu \
+  --source pointcloud2_ros2 \
+  --lidar-topic /sensors/lidar/points_raw \
+  --ros-domain-id 14 \
   --output outputs/hap_localization \
   --no-live \
   --no-hold
@@ -223,12 +229,13 @@ python -m space_lidar_relative_navigation.cli localize \
 实时运行前，在 Nano 上先执行：
 
 ```bash
-ros2 topic list -t
-ros2 topic hz /actual/livox/lidar
-ros2 topic hz /actual/livox/imu
+export ROS_DOMAIN_ID=14
+ros2 topic list -t | grep -E 'lidar|point'
+ros2 topic info -v /sensors/lidar/points_raw
+ros2 topic echo --once /sensors/lidar/points_raw --field fields
 ```
 
-确认点云话题类型为 `livox_ros_driver2/msg/CustomMsg`、IMU 话题类型为 `sensor_msgs/msg/Imu`。接收器使用长度为 `input.ros2.queue_size` 的最新帧队列；当处理速度跟不上 HAP 数据时会丢弃过期帧，并在运行总结中输出接收帧数、丢帧数和 IMU 样本数。
+确认点云话题类型为 `sensor_msgs/msg/PointCloud2`，并保留 `timestamp` 字段。`/lidar/points_roi` 与 `/lidar/target_cloud` 是下游处理结果，已经不含逐点时间，不能作为本项目的原始建图输入。接收器使用长度为 `input.ros2.queue_size` 的最新帧队列；当处理速度跟不上 HAP 数据时会丢弃过期帧，并在运行总结中输出接收帧数、丢帧数和 IMU 样本数。
 
 ## 本地桌面控制台
 
